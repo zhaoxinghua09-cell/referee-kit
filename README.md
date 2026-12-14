@@ -1,5 +1,7 @@
 # 最小裁判台（referee-kit）
 
+公开地址：https://github.com/zhaoxinghua09-cell/referee-kit （2026-12-14 匿名复核 6/6 均 200）
+
 目的：让别人不必信我们的话，也能对我们的试卷判分；同时让"外人复跑"从求人变成人等。
 
 ## 试卷是什么
