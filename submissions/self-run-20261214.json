@@ -1,0 +1,14 @@
+{
+ "submitter": "赵兴华 (zhaoxinghua07@126.com)",
+ "relationship": "self",
+ "bundle": "a77649c5ac0691d70a6a7fdc9ffa6abb7f69634645d59a1ff95cb940a61ae3cb",
+ "verdicts": {
+  "receipt-A.cose": "pass",
+  "receipt-B.cose": "pass",
+  "receipt-A-proof-byte.cose": "reject",
+  "a4-statement-a-bad.cose": "reject",
+  "a4-statement-a-no-sub.cose": "reject",
+  "a4-statement-b-bad.detached-payload.bin": "reject"
+ },
+ "source": "本机 a4_verify.py 2026-12-14 实跑；非外人提交"
+}

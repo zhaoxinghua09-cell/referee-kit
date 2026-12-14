@@ -1,0 +1,14 @@
+{
+ "schema": "referee-receipt/1",
+ "submission_sha256": "cf92e326bcefac92badba01de11cc2b30af65686cd49cef86e9da59c4d4537fd",
+ "bundle_sha256": "a77649c5ac0691d70a6a7fdc9ffa6abb7f69634645d59a1ff95cb940a61ae3cb",
+ "submitter": "赵兴华 (zhaoxinghua07@126.com)",
+ "relationship": "self",
+ "cases": 6,
+ "agree": 6,
+ "wrong": [],
+ "missing": [],
+ "extra": [],
+ "at": "2026-12-14T21:55:21+0800",
+ "receipt_sha256": "c3f466c58e78b79598f9c9d818629eadca8a3e4938ccf1c0e2ab0f24d63aac6a"
+}

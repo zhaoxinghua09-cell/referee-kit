@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>裁判台 · 2026-12-14 · 试卷 a77649c5ac0691d7</title>
+<style>
+body{font-family:-apple-system,"Segoe UI",sans-serif;margin:32px;max-width:1080px;color:#1a1a1a;line-height:1.6}
+h1{font-size:20px;margin:0 0 4px}.meta{color:#666;font-size:13px}
+h2{font-size:15px;margin:26px 0 10px;border-left:4px solid #2b6cb0;padding-left:8px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid #d8dee9;padding:6px 8px;vertical-align:top}th{background:#f4f6fa;text-align:left}
+.note{color:#555;font-size:12px;margin-top:6px}
+</style></head><body>
+<h1>最小裁判台：给提交的判决判分</h1>
+<div class="meta">数据来源：本目录 receipts/*.json 与 bundle.json（本机实跑） · 生成时间：2026-12-14 22:02 · 机器 赵兴华的台式机 · 试卷 bundle a77649c5ac0691d7（钉住包 bafec66f7d357a8d）· 案子 6 条</div>
+
+<h2>一、提交结构（决定 S9 的只有第三行）</h2>
+<svg width="760" height="120" role="img" aria-label="提交结构条形图：自跑 2 份、外人 0 份、总回执 2 份">
+<title>提交结构与外人份数</title>
+<g font-size="12" fill="#333">
+<text x="0" y="26">自跑提交</text><rect x="150" y="14" width="120" height="14" fill="#2f855a"/><text x="278" y="26">2 份</text>
+<text x="0" y="56">外人提交</text><rect x="150" y="44" width="2" height="14" fill="#b42318"/><text x="160" y="56">0 份（关键缺口）</text>
+<text x="0" y="86">回执总数</text><rect x="150" y="74" width="120" height="14" fill="#2b6cb0"/><text x="278" y="86">2 份</text>
+<text x="0" y="112" font-size="11" fill="#666">bar 按 5 份满格换算；外人 0 份 ⇒ S9 仍为 0，不得因此判绿。</text>
+</g></svg>
+
+<h2>二、台子能不能判红（自检 4 案）</h2>
+<svg width="760" height="96" role="img" aria-label="台子自检四案：正确提交放行、翻一个判决挂、bundle 不符挂、缺案挂">
+<title>自检四案</title>
+<g font-size="11" fill="#fff">
+<rect x="0" y="10" width="180" height="26" fill="#2f855a"/><text x="10" y="28">正确提交 → 放行</text>
+<rect x="190" y="10" width="180" height="26" fill="#2f855a"/><text x="200" y="28">翻一判决 → 挂</text>
+<rect x="380" y="10" width="180" height="26" fill="#2f855a"/><text x="390" y="28">bundle 不符 → 挂</text>
+<rect x="570" y="10" width="180" height="26" fill="#2f855a"/><text x="580" y="28">缺一案子 → 挂</text>
+<text x="0" y="60" fill="#333" font-size="12">4/4：判据必须见过红，没红过的绿不算绿</text>
+<text x="0" y="80" fill="#666">自检命令：py -3 referee.py --selftest</text>
+</g></svg>
+
+<h2>三、试卷构成（六案：2 通 4 拒）</h2>
+<svg width="760" height="88" role="img" aria-label="试卷构成条形图：应通过 2 案、应拒绝 4 案，共 6 案">
+<title>试卷六案构成</title>
+<g font-size="12" fill="#333">
+<text x="0" y="26">应通过</text><rect x="150" y="14" width="120" height="14" fill="#2f855a"/><text x="278" y="26">2 案（两条真回执）</text>
+<text x="0" y="56">应拒绝</text><rect x="150" y="44" width="240" height="14" fill="#b42318"/><text x="398" y="56">4 案（改路径一字节 / 签名被改 / 缺 sub / payload≠根）</text>
+<text x="0" y="80" fill="#666" font-size="11">一格 60 px；比例按 6 案满格换算</text>
+</g></svg>
+
+<h2>四、回执台账（逐行带 receipt sha256）</h2>
+<table><tr><th>提交者</th><th>关系</th><th>bundle</th><th>一致</th><th>案子</th><th>回执 sha256</th></tr>
+<tr><td>赵兴华 (zhaoxinghua07@126.com)</td><td>自跑</td><td>a77649c5ac06</td><td>6/6</td><td>c3f466c58e78</td></tr>
+<tr><td>赵兴华 (zhaoxinghua07@126.com)</td><td>自跑</td><td>a77649c5ac06</td><td>6/6</td><td>538b196cbe14</td></tr>
+</table>
+
+<h2>五、试卷六案（期望值来源：本机 2026-12-14 实跑，不是对方权威）</h2>
+<table><tr><th>文件</th><th>期望</th><th>为什么</th></tr>
+<tr><td>receipt-A.cose</td><td>pass</td><td>公开根下的第一条包含性回执</td></tr>
+<tr><td>receipt-B.cose</td><td>pass</td><td>第二条回执，path 元素互为对方叶哈希</td></tr>
+<tr><td>receipt-A-proof-byte.cose</td><td>reject</td><td>inclusion path 改一个字节 → 重算根不符</td></tr>
+<tr><td>a4-statement-a-bad.cose</td><td>reject</td><td>statement 签名被改</td></tr>
+<tr><td>a4-statement-a-no-sub.cose</td><td>reject</td><td>claims 缺 sub</td></tr>
+<tr><td>a4-statement-b-bad.detached-payload.bin</td><td>reject</td><td>detached payload ≠ 内容根</td></tr>
+</table>
+
+<h2>六、诚实两笔</h2>
+<p>①台子目前只有我方自跑一份提交，外人 0 份；任何"外人已复跑"的说法都不成立。</p>
+<p>②试卷的期望值来自我们自己的实跑，对方若认为期望错，可以按 bundle 的 sha256 指出来——这正是把试卷内容寻址发布的意义。</p>
+</body></html>

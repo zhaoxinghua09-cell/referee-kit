@@ -1,0 +1,40 @@
+{
+ "schema": "referee-bundle/1",
+ "pinned_package_sha256": "bafec66f7d357a8d317e2bea30795598fade438c6b88a839c002a7aac200a8df",
+ "case_count": 6,
+ "cases": [
+  {
+   "file": "receipt-A.cose",
+   "expect": "pass",
+   "why": "公开根下的第一条包含性回执"
+  },
+  {
+   "file": "receipt-B.cose",
+   "expect": "pass",
+   "why": "第二条回执，path 元素互为对方叶哈希"
+  },
+  {
+   "file": "receipt-A-proof-byte.cose",
+   "expect": "reject",
+   "why": "inclusion path 改一个字节 → 重算根不符"
+  },
+  {
+   "file": "a4-statement-a-bad.cose",
+   "expect": "reject",
+   "why": "statement 签名被改"
+  },
+  {
+   "file": "a4-statement-a-no-sub.cose",
+   "expect": "reject",
+   "why": "claims 缺 sub"
+  },
+  {
+   "file": "a4-statement-b-bad.detached-payload.bin",
+   "expect": "reject",
+   "why": "detached payload ≠ 内容根"
+  }
+ ],
+ "leaf_rule": "SHA256(0x00 || Signed Statement bytes) over the COSE_Sign1 tree",
+ "note": "期望值来自本机 2026-12-14 实跑（a4_verify.py），不是对方的权威；改这个文件即换试卷。",
+ "bundle_sha256": "a77649c5ac0691d70a6a7fdc9ffa6abb7f69634645d59a1ff95cb940a61ae3cb"
+}
