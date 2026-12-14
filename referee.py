@@ -6,7 +6,9 @@
 三个子命令：
   pub                生成按内容寻址的试卷 bundle（钉住包哈希与逐案期望），打印 digest
   grade <sub.json>   给一份提交判分，写回执到 receipts/
-  --selftest         台子必须能判红：正确提交放行、翻一个判决挂、bundle digest 不对挂、案子不在册挂
+  consistency <sub.json>  判“回执自己跟自己对不上”（声称成功但逐项检查全失败），退 5 = 矛盾
+  --selftest         台子必须能判红：正确提交放行、翻一个判决挂、bundle digest 不对挂、案子不在册挂、
+                     语义矛盾挂、一致的自称放行、没 checks 不硬判
 
 提交格式（sub.json）：
   {"submitter": "...", "relationship": "self|third-party", "bundle": "<sha256>",
@@ -66,9 +68,9 @@ def cmd_pub():
 def normalize(v):
     """提交里的判决词要归一：pass/accept/ok → pass；reject/fail/denied → reject。"""
     s = str(v).strip().lower()
-    if s in ("pass", "accept", "accepted", "ok", "true"):
+    if s in ("pass", "accept", "accepted", "ok", "true", "succeeded", "success", "safe"):
         return "pass"
-    if s in ("reject", "rejected", "fail", "failed", "denied", "false"):
+    if s in ("reject", "rejected", "fail", "failed", "denied", "false", "failure", "error"):
         return "reject"
     return "unknown"
 
@@ -131,6 +133,35 @@ def make_self_submission():
     return p
 
 
+def consistency(sub_path, verbose=True):
+    """判“回执自己跟自己对不上”：判决词说成功，但逐项检查全失败。
+
+    这一格是从对手 ZTIP 学来的：它会报 SUCCESS_CONTRADICTS_RESULTS，我们原来不会。
+    只看提交里声明的 checks，不需要额外输入；没声明 checks 就判 NOT-APPLICABLE（不硬编结论）。
+    退 0 = 无矛盾；退 5 = 语义自相矛盾；退 6 = 无可判字段。
+    """
+    sub = load(sub_path)
+    checks = sub.get("checks")
+    if not isinstance(checks, list) or not checks:
+        if verbose:
+            print("REFEREE-NOT-APPLICABLE 提交里没有 checks 列表，不判矛盾")
+        return 6
+    claimed = normalize(sub.get("status", sub.get("verdict", "")))
+    failed = [c for c in checks if not bool(c.get("ok"))]
+    passed = [c for c in checks if bool(c.get("ok"))]
+    if claimed == "pass" and failed and not passed:
+        if verbose:
+            print("REFEREE-SEMANTIC-CONTRADICTION 声称 pass，但 %d 项检查全失败" % len(failed))
+        return 5
+    if claimed == "reject" and passed and not failed:
+        if verbose:
+            print("REFEREE-SEMANTIC-CONTRADICTION 声称 reject，但 %d 项检查全通过" % len(passed))
+        return 5
+    if verbose:
+        print("REFEREE-CONSISTENT 声称 %s，检查 %d 通过 / %d 失败" % (claimed, len(passed), len(failed)))
+    return 0
+
+
 def selftest():
     cmd_pub()
     selfp = make_self_submission()
@@ -173,6 +204,27 @@ def selftest():
     p4.write_text(json.dumps(sub4, ensure_ascii=False), encoding="utf-8")
     check("缺一个案子必须挂", lambda: grade(p4, verbose=False, outdir=tmp), 3)
 
+    # 5 语义自相矛盾：自称 pass，但逐项检查全 false（沿用 ZTIP 的 SUCCESS_CONTRADICTS_RESULTS 判据）
+    contra = {"submitter": "probe", "relationship": "third-party",
+              "status": "succeeded",
+              "checks": [{"id": "c1", "ok": False}, {"id": "c2", "ok": False}]}
+    p5 = tmp / "contradiction.json"
+    p5.write_text(json.dumps(contra, ensure_ascii=False), encoding="utf-8")
+    check("语义矛盾必须判红", lambda: consistency(p5, verbose=False), 5)
+
+    # 6 同内容但自称与检查一致 → 必须放行（防误红）
+    good = {"submitter": "probe", "relationship": "third-party",
+            "status": "failed",
+            "checks": [{"id": "c1", "ok": False}, {"id": "c2", "ok": False}]}
+    p6 = tmp / "consistent.json"
+    p6.write_text(json.dumps(good, ensure_ascii=False), encoding="utf-8")
+    check("一致的自称必须放行", lambda: consistency(p6, verbose=False), 0)
+
+    # 7 没声明 checks → 不硬编结论
+    p7 = tmp / "nochecks.json"
+    p7.write_text(json.dumps({"submitter": "probe"}, ensure_ascii=False), encoding="utf-8")
+    check("没有 checks 不硬判", lambda: consistency(p7, verbose=False), 6)
+
     print("REFEREE-SELFTEST ok=%d/%d" % (okn, total))
     return 0 if okn == total else 3
 
@@ -188,6 +240,8 @@ def main():
         return cmd_pub()
     if cmd == "grade":
         return grade(sys.argv[2])
+    if cmd == "consistency":
+        return consistency(sys.argv[2])
     if cmd == "self":
         p = make_self_submission()
         print("SELF-SUB %s" % p)
