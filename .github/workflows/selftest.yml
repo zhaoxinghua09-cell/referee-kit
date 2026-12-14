@@ -1,0 +1,47 @@
+name: referee-selftest
+
+# 为什么有这条流水线：台子要"人等台"——外人开 PR 提交判决，这里自动判分，
+# 他不用装环境、不用信我们的口头结论，只看这条 check 的红绿。
+# 判分规则与本地完全一致（同一个 referee.py，同一份 bundle.json）。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 台子自检（必须能判红）
+        run: python referee.py --selftest
+      - name: 逐份提交判分（submissions/*.json）
+        shell: bash
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          files=(submissions/*.json)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "没有提交件，跳过判分（不算通过，也不算失败）"
+            exit 0
+          fi
+          fail=0
+          for f in "${files[@]}"; do
+            echo "== $f"
+            python referee.py grade "$f" || fail=1
+          done
+          exit $fail
+      - name: 语义一致性（有 checks 的提交才判）
+        shell: bash
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          for f in submissions/*.json; do
+            python referee.py consistency "$f" || rc=$?
+            if [ "${rc:-0}" = "5" ]; then echo "::error file=$f::语义自相矛盾"; exit 1; fi
+          done
