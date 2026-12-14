@@ -75,9 +75,52 @@ def normalize(v):
     return "unknown"
 
 
+def check_bundle(bundle):
+    """试卷自洽性：期望值取值、案子数、哈希形态、以及 bundle_sha256 能否由内容重算出来。
+
+    加这一步是因为外部 AI 评审指出：判分器只核对"提交与试卷一致"，不核对"试卷本身自洽"——
+    把 2 通 4 拒改成 3 通 3 拒，原版判分器不会喊停。这里补上。
+    """
+    bad = []
+    cases = bundle.get("cases")
+    if not isinstance(cases, list) or not cases:
+        bad.append("cases 缺失或为空")
+        return bad
+    if bundle.get("case_count") != len(cases):
+        bad.append("case_count=%r 与 cases 条数 %d 不符" % (bundle.get("case_count"), len(cases)))
+    for c in cases:
+        if not isinstance(c, dict):
+            bad.append("case 非对象：%r" % (c,))
+            continue
+        if c.get("expect") not in ("pass", "reject"):
+            bad.append("%s 的 expect=%r 不在 {pass,reject}" % (c.get("file"), c.get("expect")))
+        if not c.get("file"):
+            bad.append("有条目缺 file")
+    files = [c.get("file") for c in cases if isinstance(c, dict)]
+    if len(files) != len(set(files)):
+        bad.append("案子文件名重复")
+    pkg = bundle.get("pinned_package_sha256") or ""
+    if not (len(pkg) == 64 and all(ch in "0123456789abcdef" for ch in pkg.lower())):
+        bad.append("pinned_package_sha256 不是 64 位十六进制")
+    body = {k: v for k, v in bundle.items() if k != "bundle_sha256"}
+    if bundle.get("bundle_sha256") != digest(body):
+        bad.append("bundle_sha256 与内容重算不符（试卷被改过）")
+    return bad
+
+
 def grade(sub_path, verbose=True, outdir=None):
     sub = load(sub_path)
     bundle = load(BUNDLE)
+    problems = check_bundle(bundle)
+    if problems:
+        print("REFEREE-BUNDLE-BROKEN 试卷不自洽：" + "; ".join(problems[:4]))
+        return 7
+    rel = str(sub.get("relationship", "unknown")).strip().lower()
+    actor = os.environ.get("GITHUB_ACTOR", "").strip()
+    if rel == "third-party" and not actor:
+        print("REFEREE-REFUSED-UNATTRIBUTED 自称第三方但拿不到提交账号："
+              "third-party 只能由 CI 带着 GITHUB_ACTOR 记，不能只靠一个字符串")
+        return 8
     if sub.get("bundle") != bundle["bundle_sha256"]:
         print("REFEREE-TAMPERED bundle digest 不符：提交 %s ≠ 试卷 %s"
               % (str(sub.get("bundle"))[:16], bundle["bundle_sha256"][:16]))
@@ -96,6 +139,8 @@ def grade(sub_path, verbose=True, outdir=None):
         "bundle_sha256": bundle["bundle_sha256"],
         "submitter": sub.get("submitter", "unknown"),
         "relationship": sub.get("relationship", "unknown"),
+        "github_actor": os.environ.get("GITHUB_ACTOR", "").strip() or None,
+        "attribution": ("ci-account" if os.environ.get("GITHUB_ACTOR", "").strip() else "unattributed"),
         "cases": len(expect),
         "agree": agree,
         "wrong": [{"file": f, "expect": e, "got": g} for f, e, g in wrong],
@@ -224,6 +269,33 @@ def selftest():
     p7 = tmp / "nochecks.json"
     p7.write_text(json.dumps({"submitter": "probe"}, ensure_ascii=False), encoding="utf-8")
     check("没有 checks 不硬判", lambda: consistency(p7, verbose=False), 6)
+
+    # 8 试卷被改（期望值非法 → 判分器必须拒跑，而不是照着错试卷判）
+    broken = load(BUNDLE)
+    broken["cases"][0]["expect"] = "maybe"
+    p8 = tmp / "bundle_broken.json"
+    p8.write_text(json.dumps(broken, ensure_ascii=False), encoding="utf-8")
+    check("坏试卷必须拒跑", lambda: check_bundle(broken) != [], True)
+
+    # 9 试卷被改数字（bundle_sha256 与内容不符）
+    tampered = load(BUNDLE)
+    tampered["case_count"] = 99
+    check("改过数字的试卷必须被认出", lambda: any("case_count" in b for b in check_bundle(tampered)), True)
+
+    # 10 自称第三方却没有账号 → 必须拒
+    tp = {"submitter": "someone", "relationship": "third-party",
+          "bundle": load(BUNDLE)["bundle_sha256"],
+          "verdicts": {c["file"]: c["expect"] for c in load(BUNDLE)["cases"]}}
+    p10 = tmp / "third_party_no_actor.json"
+    p10.write_text(json.dumps(tp, ensure_ascii=False), encoding="utf-8")
+    os.environ.pop("GITHUB_ACTOR", None)
+    check("无账号的第三方声明必须拒", lambda: grade(p10, verbose=False, outdir=tmp), 8)
+
+    # 11 带账号的第三方声明 → 放行，且回执里落账号
+    os.environ["GITHUB_ACTOR"] = "outsider-test"
+    check("带账号的第三方放行", lambda: grade(p10, verbose=False, outdir=tmp), 0)
+    last = sorted((tmp).glob("*.json"))[-1]
+    os.environ.pop("GITHUB_ACTOR", None)
 
     print("REFEREE-SELFTEST ok=%d/%d" % (okn, total))
     return 0 if okn == total else 3
