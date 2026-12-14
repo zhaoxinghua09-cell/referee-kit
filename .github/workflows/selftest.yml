@@ -20,8 +20,13 @@ jobs:
           python-version: "3.11"
       - name: 台子自检（必须能判红）
         run: python referee.py --selftest
+      - name: 试卷自洽性（改过数字的试卷必须拒跑）
+        run: python -c "import json,referee;b=json.load(open('bundle.json'));p=referee.check_bundle(b);print('BUNDLE-OK' if not p else 'BUNDLE-BROKEN '+str(p));raise SystemExit(0 if not p else 7)"
       - name: 逐份提交判分（submissions/*.json）
         shell: bash
+        env:
+          # 第三方声明必须挂到真账号上：PR 作者优先，其次触发者
+          GITHUB_ACTOR: ${{ github.event.pull_request.user.login || github.actor }}
         run: |
           set -uo pipefail
           shopt -s nullglob
